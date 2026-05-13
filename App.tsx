@@ -1,176 +1,109 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   SafeAreaView,
-  StyleSheet,
+  View,
   Text,
   TouchableOpacity,
-  View,
-  Alert,
+  StyleSheet,
 } from 'react-native';
-import ReactNativeBiometrics, { BiometryTypes } from 'react-native-biometrics';
-
-const rnBiometrics = new ReactNativeBiometrics();
+import BiometricUnlock from './src/screens/BiometricUnlock.tsx';
+import ShakeUnlockScreen from './src/screens/ShakeUnlockScreen.tsx';
+import UnlockChoiceScreen from './src/screens/UnlockChoiceScreen.tsx';
+type ScreenType = 'choice' | 'biometric' | 'shake' | 'home';
 
 const App = () => {
-  const [isLocked, setIsLocked] = useState(true);
-  const [sensorType, setSensorType] = useState<string | null>(null);
+  const [screen, setScreen] = useState<ScreenType>('choice');
 
-  useEffect(() => {
-    // Vérifier la disponibilité du capteur au démarrage
-    checkBiometrics();
-  }, []);
-
-  /**
-   * Vérifie si le matériel biométrique (empreinte, visage) est disponible
-   * et configuré sur l'appareil.
-   */
-  const checkBiometrics = async () => {
-    try {
-      const { available, biometryType } = await rnBiometrics.isSensorAvailable();
-
-      if (available && biometryType === BiometryTypes.Fingerprint) {
-        setSensorType('Empreinte Digitale');
-      } else if (available && biometryType === BiometryTypes.FaceID) {
-        setSensorType('FaceID');
-      } else if (available && biometryType === BiometryTypes.Biometrics) {
-        setSensorType('Biométrie');
-      } else {
-        setSensorType('Non disponible');
-      }
-    } catch (error) {
-      console.error('Erreur lors de la vérification biométrique:', error);
-      setSensorType('Erreur');
-    }
+  const handleUnlock = () => {
+    setScreen('home');
   };
 
-  /**
-   * Déclenche la fenêtre d'authentification système.
-   * Cette fonction utilise la méthode 'simplePrompt' pour afficher
-   * la boîte de dialogue native Android/iOS.
-   */
-  const handleBiometricAuth = async () => {
-    try {
-      const { success } = await rnBiometrics.simplePrompt({
-        promptMessage: 'Authentification requise',
-        cancelButtonText: 'Annuler',
-      });
-
-      if (success) {
-        setIsLocked(false);
-        Alert.alert('Succès', 'Déverrouillage réussi !');
-      } else {
-        Alert.alert('Échec', 'L\'utilisateur a annulé l\'authentification');
-      }
-    } catch (error) {
-      console.error('Erreur d\'authentification:', error);
-      Alert.alert('Erreur', 'Une erreur est survenue lors de l\'authentification');
-    }
+  const handleBack = () => {
+    setScreen('choice');
   };
 
-  // 1. Écran de Verrouillage
-  if (isLocked) {
+  const handleLogout = () => {
+    setScreen('choice');
+  };
+
+  // Écran d'accueil (déverrouillé)
+  if (screen === 'home') {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.lockBox}>
-          <Text style={styles.title}>🔒 Application Verrouillée</Text>
-          <Text style={styles.subtitle}>Capteur détecté : {sensorType}</Text>
-          
-          <TouchableOpacity 
-            style={[styles.button, sensorType === 'Non disponible' && styles.buttonDisabled]} 
-            onPress={handleBiometricAuth}
-            disabled={sensorType === 'Non disponible'}
+        <View style={styles.homeContent}>
+          <Text style={styles.successIcon}>✅</Text>
+          <Text style={styles.successText}>Déverrouillé avec Succès!</Text>
+          <Text style={styles.successSubtext}>
+            Bienvenue dans l'application!
+          </Text>
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={handleLogout}
           >
-            <Text style={styles.buttonText}>UTILISER L'EMPREINTE</Text>
+            <Text style={styles.logoutText}>Se Verrouiller</Text>
           </TouchableOpacity>
-
-          {sensorType === 'Non disponible' && (
-            <Text style={styles.warning}>
-              Vérifiez que vous avez configuré une empreinte dans les paramètres de l'émulateur.
-            </Text>
-          )}
         </View>
       </SafeAreaView>
     );
   }
 
-  // 2. L'application une fois déverrouillée
+  // Phase 1: Biométrie
+  if (screen === 'biometric') {
+    return (
+      <BiometricUnlock onUnlock={handleUnlock} onBack={handleBack} />
+    );
+  }
+
+  // Phase 2: Secousses
+  if (screen === 'shake') {
+    return <ShakeUnlockScreen onUnlock={handleUnlock} />;
+  }
+
+  // Écran de choix
   return (
-    <SafeAreaView style={styles.container}>
-      <Text style={styles.welcomeText}>🔓 Bienvenue !</Text>
-      <Text style={styles.infoText}>Le système de déverrouillage biométrique fonctionne.</Text>
-      
-      <TouchableOpacity style={styles.retryButton} onPress={() => setIsLocked(true)}>
-        <Text style={styles.retryButtonText}>REVERROUILLER</Text>
-      </TouchableOpacity>
-    </SafeAreaView>
+    <UnlockChoiceScreen
+      onShake={() => setScreen('shake')}
+      onBiometric={() => setScreen('biometric')}
+    />
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
     backgroundColor: '#f5f5f5',
   },
-  lockBox: {
-    padding: 30,
-    backgroundColor: 'white',
-    borderRadius: 15,
-    elevation: 8,
-    width: '85%',
+  homeContent: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  title: {
-    fontSize: 22,
+  successIcon: {
+    fontSize: 70,
+    marginBottom: 20,
+  },
+  successText: {
+    fontSize: 26,
     fontWeight: 'bold',
     marginBottom: 10,
     color: '#333',
   },
-  subtitle: {
+  successSubtext: {
     fontSize: 16,
     color: '#666',
-    marginBottom: 30,
+    marginBottom: 40,
   },
-  button: {
-    backgroundColor: '#4CAF50',
-    padding: 15,
-    borderRadius: 8,
-    width: '100%',
-    alignItems: 'center',
+  logoutButton: {
+    backgroundColor: '#FF6B6B',
+    paddingVertical: 12,
+    paddingHorizontal: 40,
+    borderRadius: 10,
   },
-  buttonDisabled: {
-    backgroundColor: '#ccc',
-  },
-  buttonText: {
-    color: 'white',
+  logoutText: {
+    color: '#fff',
     fontWeight: 'bold',
     fontSize: 16,
   },
-  warning: {
-    marginTop: 20,
-    color: 'red',
-    fontSize: 12,
-    textAlign: 'center',
-  },
-  welcomeText: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#2E7D32',
-  },
-  infoText: {
-    marginTop: 10,
-    fontSize: 16,
-    color: '#555',
-  },
-  retryButton: {
-    marginTop: 40,
-    padding: 10,
-  },
-  retryButtonText: {
-    color: '#007AFF',
-    fontWeight: '600',
-  }
 });
 
 export default App;
